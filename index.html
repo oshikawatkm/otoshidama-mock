@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>⚡Lightning お年玉の部屋⚡（デモ版）</title>
+<link rel="stylesheet" href="fonts/dotgothic16/index.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%A7%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --purple: #b026ff;
+    --purple-dark: #3d0a66;
+    --red: #ff1f4b;
+    --red-dark: #6a0018;
+    --gold: #ffea00;      /* 蛍光の黄 */
+    --gold-dark: #9c8f00;
+    --white: #0b0014;     /* 面の地（黒） */
+    --ink: #f3e8ff;       /* 文字（白っぽい紫） */
+    --black: #05000a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: 'DotGothic16', monospace;
+    color: var(--ink);
+    background-color: var(--black);
+    background-size: 48px 48px;
+    image-rendering: pixelated;
+    min-height: 100vh;
+    -webkit-font-smoothing: none;
+    font-smooth: never;
+  }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+  button { font-family: inherit; cursor: pointer; }
+
+  /* ---------- 個人ホームページ風の枠 ---------- */
+  #page {
+    width: min(880px, 100% - 16px);
+    margin: 12px auto 40px;
+    background: var(--white);
+    border: 4px solid var(--purple);
+    box-shadow: 0 0 0 4px var(--black), 0 0 0 8px var(--gold), 0 0 24px 8px rgba(176, 38, 255, .6);
+    background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, .03) 0 1px, transparent 1px 3px); /* 走査線 */
+    padding: 10px 14px 20px;
+  }
+  header { text-align: center; }
+  .title {
+    font-size: clamp(26px, 5vw, 44px);
+    margin: 6px 0 2px;
+    color: var(--gold);
+    letter-spacing: 2px;
+    text-shadow:
+      3px 0 0 var(--purple), -3px 0 0 var(--purple), 0 3px 0 var(--purple), 0 -3px 0 var(--purple),
+      3px 3px 0 var(--purple), 6px 6px 0 var(--red), 0 0 18px var(--gold);
+  }
+  .subtitle { font-size: 14px; margin: 2px 0 8px; color: var(--purple); text-shadow: 0 0 6px var(--purple); }
+  marquee, .marquee {
+    display: block;
+    background: #000;
+    color: var(--gold);
+    border: 3px solid var(--purple);
+    box-shadow: 0 0 10px var(--purple);
+    padding: 4px 0;
+    font-size: 16px;
+  }
+  @keyframes blink { 50% { visibility: hidden; } }
+  .info-row {
+    display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center;
+    gap: 8px; margin: 10px 0;
+  }
+  .btn {
+    background: var(--gold);
+    color: var(--black);
+    border: 4px outset #fff79a;
+    box-shadow: 0 0 10px rgba(255, 234, 0, .6);
+    padding: 6px 12px;
+    font-size: 16px;
+  }
+  .btn:active { border-style: inset; }
+  .btn.red { background: var(--purple); color: #fff; border-color: #d98cff; box-shadow: 0 0 12px var(--purple); }
+  .btn:disabled { filter: grayscale(1); opacity: .6; cursor: default; }
+  hr.gold {
+    border: 0; height: 6px; margin: 12px 0;
+    background: repeating-linear-gradient(90deg, var(--gold) 0 12px, var(--purple) 12px 24px, var(--red) 24px 36px, var(--purple) 36px 48px);
+  }
+
+  /* ---------- ファミコンのメッセージ窓 ---------- */
+  .window {
+    background: #000;
+    color: #fff;
+    border: 4px solid var(--purple);
+    outline: 4px solid #000;
+    box-shadow: 0 0 14px var(--purple);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin: 12px 4px;
+    font-size: 18px;
+    line-height: 1.6;
+    min-height: 3.6em;
+  }
+  .window .cursor { animation: blink .6s steps(1) infinite; }
+
+  /* ---------- ポチ袋の並び ---------- */
+  #grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+    max-width: 520px; margin: 10px auto;
+  }
+  .env {
+    position: relative; background: transparent; border: 0; padding: 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: transform .1s steps(2);
+  }
+  .env canvas { width: 96px; height: 132px; filter: drop-shadow(0 0 6px var(--red)); }
+  .env:hover:not(:disabled) canvas { filter: drop-shadow(0 0 10px var(--gold)); }
+  .env:hover:not(:disabled) { transform: translateY(-4px); }
+  .env:focus-visible { outline: 4px dashed var(--gold-dark); }
+  .env .no { font-size: 14px; color: var(--ink); }
+  .env .tag {
+    position: absolute; top: 46px; left: 50%; transform: translateX(-50%) rotate(-14deg);
+    background: var(--black); color: var(--red); border: 3px double var(--red); text-shadow: 0 0 6px var(--red);
+    padding: 2px 6px; font-size: 15px; white-space: nowrap;
+  }
+  .env.claimed canvas { filter: grayscale(.9) brightness(.6); }
+  .env.claimed .tag { color: var(--purple); border-color: var(--purple); text-shadow: 0 0 6px var(--purple); }
+  .env.opened .tag { color: var(--gold); border-color: var(--gold); text-shadow: 0 0 6px var(--gold); }
+
+  /* ---------- 舞台（ポチ袋をたたく場所） ---------- */
+  #stage {
+    display: none; text-align: center; position: relative;
+  }
+  #stage.show { display: block; }
+  #bigWrap {
+    position: relative; display: inline-block; margin: 10px auto 0;
+    --amp: 0px; --glow: 0px;
+  }
+  #big {
+    width: 256px; height: 352px; cursor: pointer;
+    filter: drop-shadow(0 0 var(--glow) var(--gold)) drop-shadow(0 0 calc(var(--glow) / 2) var(--purple)) drop-shadow(0 0 6px var(--red));
+  }
+  #big.shake { animation: shake .35s linear; }
+  #big:focus { outline: none; }
+  #big:focus-visible { outline: 4px dashed var(--gold); outline-offset: 6px; }
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0) rotate(0); }
+    12% { transform: translate(calc(var(--amp) * -1), 0) rotate(calc(var(--amp) * -0.4deg)); }
+    25% { transform: translate(var(--amp), calc(var(--amp) / -3)) rotate(calc(var(--amp) * 0.4deg)); }
+    37% { transform: translate(calc(var(--amp) * -0.8), 0) rotate(calc(var(--amp) * -0.3deg)); }
+    50% { transform: translate(calc(var(--amp) * 0.7), calc(var(--amp) / 4)); }
+    62% { transform: translate(calc(var(--amp) * -0.5), 0); }
+    75% { transform: translate(calc(var(--amp) * 0.3), 0); }
+    87% { transform: translate(calc(var(--amp) * -0.15), 0); }
+  }
+  .hits { font-size: 22px; margin: 6px 0; }
+  .hits b { color: var(--red); font-size: 30px; text-shadow: 0 0 8px var(--red); }
+
+  /* ---------- 結果 ---------- */
+  #result { display: none; text-align: center; position: relative; }
+  #result.show { display: block; }
+  .amountBox { position: relative; display: inline-block; padding: 30px 40px; margin-top: 8px; overflow: hidden; }
+  .rays {
+    position: absolute; inset: -120%; z-index: 0; opacity: 0; transition: opacity .3s;
+    background: repeating-conic-gradient(from 0deg, rgba(176, 38, 255, .8) 0 10deg, transparent 10deg 20deg);
+    animation: spin 6s linear infinite;
+  }
+  .rays.on { opacity: 1; }
+  .rays.rainbow {
+    background: repeating-conic-gradient(from 0deg,
+      #ff1f4b 0 8deg, transparent 8deg 15deg, #ffea00 15deg 23deg, transparent 23deg 30deg,
+      #b026ff 30deg 38deg, transparent 38deg 45deg);
+    animation-duration: 3s;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .amount {
+    position: relative; z-index: 1;
+    font-size: clamp(56px, 12vw, 96px); line-height: 1; color: var(--gold);
+    text-shadow: 4px 0 0 var(--purple), -4px 0 0 var(--purple), 0 4px 0 var(--purple), 0 -4px 0 var(--purple), 8px 8px 0 var(--red), 0 0 24px var(--gold);
+    font-variant-numeric: tabular-nums;
+    display: inline-block; padding: 4px 16px 10px; background: rgba(5, 0, 10, .82); border: 3px solid var(--purple);
+  }
+  .amount small { font-size: .4em; }
+  .rank {
+    position: relative; z-index: 1; font-size: 28px; min-height: 1.3em; margin-top: 8px;
+    color: var(--red); text-shadow: 2px 2px 0 var(--purple-dark), 0 0 8px var(--red);
+  }
+  .rank:not(:empty) { display: table; margin: 10px auto 0; background: var(--black); border: 3px solid var(--gold); padding: 2px 12px; }
+  .rank.pop { animation: pop .5s steps(5); }
+  @keyframes pop { 0% { transform: scale(3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .tier-jackpot .rank { animation: pop .5s steps(5), rainbowText .4s steps(4) infinite .5s; }
+  @keyframes rainbowText {
+    0% { color: #ff1f4b; } 33% { color: #ffea00; } 66% { color: #b026ff; } 100% { color: #ff1f4b; }
+  }
+
+  #claimArea { display: none; margin-top: 10px; }
+  #claimArea.show { display: block; }
+  .qrRow { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; align-items: center; }
+  .qr {
+    width: 220px; height: 220px; background: #fff; border: 6px solid var(--purple); padding: 4px; box-shadow: 0 0 16px var(--purple);
+  }
+  .qr svg { width: 100%; height: 100%; display: block; image-rendering: pixelated; shape-rendering: crispEdges; }
+  .qrSide { max-width: 360px; text-align: left; font-size: 14px; }
+  .lnurl {
+    font-size: 11px; word-break: break-all; background: #000; color: var(--gold); padding: 6px; border: 2px solid var(--purple-dark);
+    max-height: 64px; overflow: auto; font-family: monospace;
+  }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 12px 0 4px; font-size: 14px; }
+  .steps span { padding: 4px 8px; border: 3px solid #3a2a4a; background: #120020; color: #6d5a80; }
+  .steps span.active { border-color: var(--gold-dark); background: var(--gold); color: var(--black); animation: blink .5s steps(1) infinite; }
+  .steps span.done { border-color: var(--purple); background: var(--purple); color: #fff; box-shadow: 0 0 8px var(--purple); }
+  .steps i { align-self: center; font-style: normal; color: var(--gold); }
+  #log {
+    text-align: left; font-size: 13px; line-height: 1.5; min-height: 6em; max-height: 260px; overflow: auto;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  #log .ok { color: var(--gold); }
+  #log .err { color: var(--red); }
+  #log .dim { color: #c58cff; }
+  .received {
+    display: none; font-size: 22px; margin: 10px auto; padding: 10px; max-width: 520px;
+    background: var(--black); border: 4px double var(--gold); box-shadow: 0 0 16px var(--purple);
+  }
+  .received.show { display: block; animation: pop .4s steps(4); }
+  .received b { color: var(--gold); font-size: 28px; text-shadow: 0 0 8px var(--gold); }
+
+  /* ---------- 画面全体の演出 ---------- */
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 50; }
+  #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; }
+  body.quake #page { animation: quake .5s linear 2; }
+  @keyframes quake {
+    0%, 100% { transform: translate(0); } 20% { transform: translate(-8px, 4px); } 40% { transform: translate(8px, -4px); }
+    60% { transform: translate(-6px, -2px); } 80% { transform: translate(6px, 2px); }
+  }
+
+  /* ---------- 下のほう ---------- */
+  table.odds { border-collapse: collapse; margin: 10px auto; font-size: 14px; background: var(--black); }
+  table.odds th, table.odds td { border: 2px solid var(--purple); padding: 4px 10px; text-align: center; }
+  table.odds th { background: var(--purple); color: #fff; }
+  table.odds tr:last-child td { color: var(--gold); text-shadow: 0 0 6px var(--gold); }
+  footer { text-align: center; font-size: 13px; line-height: 1.8; }
+  .rainbow-hr { height: 4px; border: 0; background: linear-gradient(90deg, #ff1f4b, #ffea00, #b026ff, #ffea00, #ff1f4b); box-shadow: 0 0 8px #b026ff; }
+  a { color: var(--gold); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+
+<div id="page">
+  <header>
+    <div class="title">⚡ﾗｲﾄﾆﾝｸﾞ お年玉の部屋⚡</div>
+    <div class="subtitle">〜 LNbits の LNURL-withdraw で sats をくばるよ 〜</div>
+    <marquee scrollamount="6">★☆★ あけましておめでとうございます ★☆★ ポチ袋をえらんで 5回 たたくと 開くよ！ 大当たりは なんと 10,000 sats ！！ ★☆★ これはデモ版です。LNbits も Polar もつながっていないので、本物の送金はしません ★☆★</marquee>
+  </header>
+
+  <div class="info-row">
+    <div>
+      <button class="btn" id="soundBtn" aria-pressed="true">♪ おと：ON</button>
+    </div>
+  </div>
+
+  <div class="window" id="msg" aria-live="polite"></div>
+
+  <!-- 1. ポチ袋を選ぶ -->
+  <section id="pick">
+    <div id="grid"></div>
+    <div style="text-align:center">
+      <button class="btn red hidden" id="resetBtn">🧧 ポチ袋を ならべなおす</button>
+      <div style="font-size:13px;margin-top:6px">bob のチャネル残高：<b id="bobBalTop">…</b> sats</div>
+    </div>
+  </section>
+
+  <!-- 2. たたく -->
+  <section id="stage">
+    <div id="bigWrap"><canvas id="big" width="32" height="44" aria-label="えらんだポチ袋。クリックしてたたく" role="button" tabindex="0"></canvas></div>
+    <div class="hits">あと <b id="hitsLeft">5</b> 回</div>
+    <button class="btn" id="backFromStage">← えらびなおす</button>
+  </section>
+
+  <!-- 3. 結果 → 4. QR → 5. 受け取り -->
+  <section id="result">
+    <div class="amountBox" id="amountBox">
+      <div class="rays" id="rays"></div>
+      <div class="amount"><span id="amount">0</span><small> sats</small></div>
+      <div class="rank" id="rank"></div>
+    </div>
+
+    <div id="claimArea">
+      <div class="qrRow">
+        <div class="qr" id="qr"></div>
+        <div class="qrSide">
+          <p>⚡ 1回だけ使える<b>引き出しリンク</b>（LNURL-withdraw）を LNbits に作りました。</p>
+          <div class="lnurl" id="lnurlText"></div>
+          <p>ふつうはスマホのウォレットで QR を読みます。今日は「Polar の bob」がウォレットの代わりです。</p>
+          <button class="btn red" id="claimBtn">⚡ Polar の bob で受け取る</button>
+        </div>
+      </div>
+
+      <div class="steps" id="steps">
+        <span data-step="1">LNURLを読む</span><i>▶</i>
+        <span data-step="2">bobで請求書を作る</span><i>▶</i>
+        <span data-step="3">callbackに送る</span><i>▶</i>
+        <span data-step="4">LNbitsが支払う</span>
+      </div>
+      <div class="window" id="log"></div>
+      <div class="received" id="received"></div>
+    </div>
+    <div style="margin-top:10px"><button class="btn" id="backFromResult">← ポチ袋の一覧にもどる</button></div>
+  </section>
+
+  <hr class="gold">
+  <table class="odds">
+    <caption>★ お年玉の中身（抽選はサーバーでするよ） ★</caption>
+    <tr><th>金額</th><th>確率</th><th>演出</th></tr>
+    <tr><td>100 sats</td><td>55%</td><td>ふつう</td></tr>
+    <tr><td>500 sats</td><td>25%</td><td>少し派手</td></tr>
+    <tr><td>1,000 sats</td><td>13%</td><td>レア</td></tr>
+    <tr><td>3,000 sats</td><td>6%</td><td>激レア</td></tr>
+    <tr><td>10,000 sats</td><td>1%</td><td>大当たり</td></tr>
+  </table>
+  <hr class="rainbow-hr">
+  <footer>
+    このページはデモ版（モック）です。本物のアプリは LNbits と Polar（regtest）で動きます。<br>
+    since 2026.12.16 ／ リンクフリーです<br>
+    800×600 以上・音が出るブラウザで見てね ／ (C) お年玉ラボ
+  </footer>
+</div>
+
+<!-- デモ版：サーバーの代わり（/api/* の返事をブラウザの中で作る） -->
+<script src="demo-qr.js"></script>
+<script src="mock-server.js"></script>
+<script>
+'use strict';
+// ====================================================================
+// 状態
+// ====================================================================
+const $ = (id) => document.getElementById(id);
+let envelopes = [];
+let current = null;   // いま扱っているポチ袋の番号
+let hits = 0;
+let busy = false;
+
+// ====================================================================
+// 効果音（Web Audio の矩形波）
+// ====================================================================
+let audio = null, master = null;
+let soundOn = localStorage.getItem('otoshidama-sound') !== 'off';
+function ac() {
+  if (!audio) {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    master = audio.createGain();
+    master.gain.value = 0.12;
+    master.connect(audio.destination);
+  }
+  if (audio.state === 'suspended') audio.resume();
+  return audio;
+}
+// freq から slideTo へ dur 秒で鳴らす。duty は矩形波の幅（0.125 / 0.25 / 0.5）
+function tone(freq, start, dur, { vol = 1, slideTo = null, duty = 0.5 } = {}) {
+  if (!soundOn) return;
+  const a = ac();
+  const t0 = a.currentTime + start;
+  const osc = a.createOscillator();
+  if (duty === 0.5) {
+    osc.type = 'square';
+  } else {
+    // デューティ比を変えた矩形波をフーリエ係数から作る（ファミコンの 12.5% / 25% 風）
+    const n = 64, real = new Float32Array(n), imag = new Float32Array(n);
+    for (let k = 1; k < n; k++) imag[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * duty);
+    osc.setPeriodicWave(a.createPeriodicWave(real, imag));
+  }
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.005);
+  g.gain.setValueAtTime(vol, t0 + Math.max(0.01, dur - 0.03));
+  g.gain.linearRampToValueAtTime(0, t0 + dur);
+  osc.connect(g).connect(master);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
+}
+const NOTE = (name) => {
+  const m = /^([A-G])(#?)(\d)$/.exec(name);
+  const semis = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[m[1]] + (m[2] ? 1 : 0) + (Number(m[3]) - 4) * 12;
+  return 440 * Math.pow(2, semis / 12);
+};
+// [音名 or null(休符), 拍] の列を鳴らす
+function melody(seq, { bpm = 160, start = 0, vol = 1, duty = 0.5, oct = 0 } = {}) {
+  const beat = 60 / bpm;
+  let t = start;
+  for (const [n, len] of seq) {
+    if (n) tone(NOTE(n) * Math.pow(2, oct), t, len * beat * 0.92, { vol, duty });
+    t += len * beat;
+  }
+  return t;
+}
+const sfx = {
+  select() { tone(660, 0, 0.06, { duty: 0.25 }); tone(990, 0.06, 0.08, { duty: 0.25 }); },
+  cancel() { tone(440, 0, 0.06, { duty: 0.25 }); tone(330, 0.06, 0.08, { duty: 0.25 }); },
+  hit(n) {
+    // たたくたびに高く、大きく、長く
+    const base = 180 * Math.pow(1.35, n);
+    tone(base, 0, 0.05 + n * 0.02, { vol: 0.5 + n * 0.12, slideTo: base * 0.5 });
+    tone(base * 2.5, 0.03, 0.04 + n * 0.02, { vol: 0.25 + n * 0.08, slideTo: base * 4, duty: 0.125 });
+    if (n >= 3) tone(base * 3, 0.08, 0.15, { vol: 0.3, slideTo: base * 6, duty: 0.25 });
+  },
+  burst() {
+    for (let i = 0; i < 6; i++) tone(200 + i * 160, i * 0.03, 0.12, { vol: 0.7, slideTo: 2000 + i * 300, duty: 0.125 });
+  },
+  tick() { tone(1400, 0, 0.018, { vol: 0.35, duty: 0.25 }); },
+  stop() { tone(880, 0, 0.08, { duty: 0.25 }); tone(1320, 0.08, 0.16, { duty: 0.25 }); },
+  normal() { melody([['C5', .5], ['E5', .5], ['G5', 1]], { bpm: 220, duty: 0.25 }); },
+  good() {
+    melody([['C5', .5], ['E5', .5], ['G5', .5], ['C6', .5], ['E6', 1.5]], { bpm: 240, duty: 0.25 });
+    melody([['C4', 1], ['G4', 1], ['C5', 1.5]], { bpm: 240, duty: 0.5, vol: 0.5 });
+  },
+  rare() {
+    melody([['G4', .5], ['C5', .5], ['E5', .5], ['G5', .5], ['E5', .5], ['G5', .5], ['C6', 2]], { bpm: 240, duty: 0.25 });
+    melody([['C3', 1], ['G3', 1], ['C4', 1], ['C3', 2]], { bpm: 240, vol: 0.6 });
+  },
+  super() {
+    const lead = [['E5', .5], ['G5', .5], ['C6', .5], ['E6', .5], [null, .25], ['D6', .25], ['E6', .5], ['G6', 2]];
+    melody(lead, { bpm: 220, duty: 0.25 });
+    melody(lead, { bpm: 220, duty: 0.125, vol: 0.4, oct: -1 });
+    melody([['C3', 1], ['G3', 1], ['A3', 1], ['G3', 2]], { bpm: 220, vol: 0.7 });
+  },
+  jackpot() {
+    // 大当たりのファンファーレ（オリジナル）
+    const lead = [
+      ['C5', .33], ['C5', .33], ['C5', .33], ['C5', 1], ['G#4', 1], ['A#4', 1],
+      ['C5', .66], ['A#4', .33], ['C5', 2.5],
+      [null, .5], ['G5', .5], ['A5', .5], ['B5', .5], ['C6', .5], ['E6', .5], ['G6', 3],
+    ];
+    const harm = [
+      ['G4', .33], ['G4', .33], ['G4', .33], ['G4', 1], ['D#4', 1], ['F4', 1],
+      ['G4', .66], ['F4', .33], ['G4', 2.5],
+      [null, .5], ['E5', .5], ['F5', .5], ['G5', .5], ['A5', .5], ['C6', .5], ['E6', 3],
+    ];
+    const bass = [
+      ['C3', 1], [null, 1], ['G#2', 1], ['A#2', 1], ['C3', 3.5],
+      [null, .5], ['G2', 1], ['G2', 1], ['C3', 3],
+    ];
+    melody(lead, { bpm: 150, duty: 0.25 });
+    melody(harm, { bpm: 150, duty: 0.125, vol: 0.5 });
+    melody(bass, { bpm: 150, duty: 0.5, vol: 0.7 });
+  },
+  coin() { tone(988, 0, 0.07, { duty: 0.25 }); tone(1319, 0.07, 0.3, { duty: 0.25 }); },
+  step() { tone(523, 0, 0.05, { duty: 0.125, vol: 0.5 }); tone(784, 0.05, 0.05, { duty: 0.125, vol: 0.5 }); },
+  error() { tone(200, 0, 0.15, { slideTo: 100 }); tone(150, 0.17, 0.3, { slideTo: 70 }); },
+  type() { tone(1800 + Math.random() * 200, 0, 0.012, { vol: 0.15, duty: 0.125 }); },
+};
+function setSound(on) {
+  soundOn = on;
+  localStorage.setItem('otoshidama-sound', on ? 'on' : 'off');
+  $('soundBtn').textContent = on ? '♪ おと：ON' : '♪ おと：OFF';
+  $('soundBtn').setAttribute('aria-pressed', String(on));
+  if (on) sfx.select();
+}
+$('soundBtn').onclick = () => setSound(!soundOn);
+setSound(soundOn);
+
+// ====================================================================
+// ドット絵（canvas）
+// ====================================================================
+const PAL = {
+  red: '#ff1f4b', redHi: '#ff7a95', redDk: '#a8002a', redDk2: '#4a0012',
+  gold: '#ffea00', goldHi: '#fffbb0', goldDk: '#9c8f00', white: '#f3e8ff', black: '#05000a',
+  purple: '#b026ff', purpleDk: '#3d0a66',
+};
+function px(ctx, x, y, w = 1, h = 1, c) { ctx.fillStyle = c; ctx.fillRect(x | 0, y | 0, w, h); }
+
+// 寿 を小さな canvas に描いて 2 値化し、ドットの配列にする
+let kotobukiDots = null;
+function makeKotobuki() {
+  const S = 16;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.textBaseline = 'middle'; g.textAlign = 'center';
+  g.font = `${S}px 'DotGothic16'`;
+  g.fillText('寿', S / 2, S / 2 + 1);
+  const d = g.getImageData(0, 0, S, S).data;
+  const dots = [];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (d[(y * S + x) * 4 + 3] > 110) dots.push([x, y]);
+  kotobukiDots = dots;
+}
+
+// ポチ袋 32×44。state: 'sealed' | 'opened' | 'claimed'
+function drawEnvelope(ctx, { state = 'sealed', cracks = null, crackLevel = 0, glowLevel = 0 } = {}) {
+  const W = 32, H = 44;
+  ctx.clearRect(0, 0, W, H);
+  const top = 4;
+  // 外枠と本体
+  px(ctx, 2, top, W - 4, H - top - 1, PAL.redDk2);
+  px(ctx, 3, top + 1, W - 6, H - top - 3, PAL.red);
+  // 左上のハイライトと右下の影
+  px(ctx, 3, top + 1, 1, H - top - 3, PAL.redHi);
+  px(ctx, W - 4, top + 2, 1, H - top - 4, PAL.redDk);
+  px(ctx, 4, H - 3, W - 8, 1, PAL.redDk);
+  // 地模様（小さな点）
+  for (let y = top + 16; y < H - 4; y += 4) for (let x = 6 + (y % 8 ? 2 : 0); x < W - 5; x += 4) px(ctx, x, y, 1, 1, PAL.redDk);
+  // 金の帯（水引）
+  px(ctx, 3, top + 30, W - 6, 1, PAL.goldDk);
+  px(ctx, 3, top + 31, W - 6, 1, PAL.gold);
+  px(ctx, 3, top + 32, W - 6, 1, PAL.goldDk);
+  // 水引の結び目
+  [[14, 29], [17, 29], [13, 30], [18, 30], [13, 33], [18, 33], [14, 34], [17, 34]].forEach(([x, y]) => px(ctx, x, top + y - 0, 1, 1, PAL.gold));
+  px(ctx, 15, top + 29, 2, 6, PAL.goldHi);
+
+  // ふた
+  if (state === 'sealed') {
+    for (let i = 0; i < 9; i++) {
+      px(ctx, 3 + i, top + 1 + i, W - 6 - i * 2, 1, i === 8 ? PAL.redDk2 : PAL.redDk);
+    }
+    px(ctx, 3, top + 1, W - 6, 1, PAL.gold);
+  } else {
+    // 開いたふた（上に折れている）
+    for (let i = 0; i < 6; i++) px(ctx, 6 + i, top - i + 1, W - 12 - i * 2, 1, PAL.redDk);
+    px(ctx, 3, top + 1, W - 6, 2, PAL.redDk2);
+    // 中からのぞく白い紙
+    px(ctx, 7, top - 2, W - 14, 4, PAL.white);
+    px(ctx, 7, top - 2, W - 14, 1, '#ffffff');
+    px(ctx, 9, top - 1, 6, 1, PAL.goldDk);
+  }
+
+  // 寿
+  if (kotobukiDots) {
+    const ox = 8, oy = top + 10;
+    for (const [x, y] of kotobukiDots) px(ctx, ox + x + 1, oy + y + 1, 1, 1, PAL.goldDk);
+    for (const [x, y] of kotobukiDots) px(ctx, ox + x, oy + y, 1, 1, PAL.gold);
+  }
+
+  // ヒビ（たたくほど伸びる。光が強くなると、ヒビから光がもれる）
+  if (cracks && crackLevel > 0) {
+    const col = glowLevel >= 3 ? PAL.goldHi : glowLevel >= 2 ? PAL.gold : PAL.redDk2;
+    cracks.slice(0, crackLevel).forEach((path, ci) => {
+      const len = Math.ceil(path.length * Math.min(1, (crackLevel - ci) / 2.2));
+      for (let k = 0; k < len; k++) {
+        const [x, y] = path[k];
+        px(ctx, x, y, 1, 1, col);
+        if (glowLevel >= 4 && k % 2 === 0) px(ctx, x + 1, y, 1, 1, '#ffffff');
+      }
+    });
+  }
+}
+
+// 中心付近から外へ、ジグザグに伸びるヒビを作る
+function makeCracks() {
+  const out = [];
+  const starts = [[16, 22], [11, 18], [21, 27], [14, 33], [19, 15]];
+  for (let i = 0; i < 5; i++) {
+    let [x, y] = starts[i];
+    const ang = (i / 5) * Math.PI * 2 + Math.random() * 0.8;
+    const path = [];
+    for (let s = 0; s < 18; s++) {
+      path.push([x, y]);
+      const a = ang + (Math.random() - 0.5) * 1.6;
+      x = Math.max(4, Math.min(27, Math.round(x + Math.cos(a) * 1.4)));
+      y = Math.max(6, Math.min(41, Math.round(y + Math.sin(a) * 1.4)));
+      // 枝分かれ
+      if (s === 7) path.push([x + 1, y + 1], [x + 2, y + 1], [x + 3, y + 2]);
+    }
+    out.push(path);
+  }
+  return out;
+}
+
+// 背景のタイル（赤地に金の麻の葉っぽい模様）
+function makeTile() {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+  const g = c.getContext('2d');
+  px(g, 0, 0, 16, 16, PAL.black);
+  // 稲妻（Lightning）
+  [[8, 2], [7, 3], [6, 4], [5, 5], [5, 6], [6, 6], [7, 6], [8, 6], [7, 7], [6, 8], [5, 9]].forEach(([x, y]) => px(g, x, y, 1, 1, PAL.purpleDk));
+  px(g, 8, 2, 1, 1, '#6a1fb0');
+  // 星
+  px(g, 13, 11, 1, 1, PAL.goldDk);
+  px(g, 2, 13, 1, 1, '#5a1a2a');
+  document.body.style.backgroundImage = `url(${c.toDataURL()})`;
+}
+
+// ====================================================================
+// 画面全体の演出（フラッシュ、粒、コイン、紙吹雪）
+// ====================================================================
+const fx = $('fx');
+const fctx = fx.getContext('2d');
+let particles = [];
+let fxRunning = false;
+function resizeFx() { fx.width = Math.ceil(innerWidth / 4); fx.height = Math.ceil(innerHeight / 4); }
+addEventListener('resize', resizeFx);
+resizeFx();
+function flash(times = 1, color = '#fff') {
+  const f = $('flash');
+  f.style.background = color;
+  let n = 0;
+  const once = () => {
+    f.style.transition = 'none'; f.style.opacity = '1';
+    requestAnimationFrame(() => { f.style.transition = 'opacity .25s steps(4)'; f.style.opacity = '0'; });
+    if (++n < times) setTimeout(once, 280);
+  };
+  once();
+}
+function spawn(kind, n, opt = {}) {
+  const W = fx.width, H = fx.height;
+  for (let i = 0; i < n; i++) {
+    if (kind === 'confetti') {
+      particles.push({ kind, x: Math.random() * W, y: -Math.random() * H * 0.6, vx: (Math.random() - 0.5) * 0.6, vy: 0.4 + Math.random() * 0.6,
+        c: [PAL.red, PAL.gold, PAL.purple, '#ffffff'][i % 4], t: Math.random() * 6, life: 600 });
+    } else if (kind === 'coin') {
+      particles.push({ kind, x: W / 2 + (Math.random() - 0.5) * 20, y: H * 0.45, vx: (Math.random() - 0.5) * 3, vy: -2 - Math.random() * 2.5,
+        g: 0.08, t: Math.random() * 6, life: 400 });
+    } else if (kind === 'spark') {
+      const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * (opt.power || 2);
+      particles.push({ kind, x: opt.x ?? W / 2, y: opt.y ?? H / 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0.02,
+        c: opt.colors ? opt.colors[i % opt.colors.length] : PAL.gold, life: 40 + Math.random() * 40 });
+    } else if (kind === 'star') {
+      particles.push({ kind, x: Math.random() * W, y: Math.random() * H * 0.8, life: 30 + Math.random() * 50, t: 0 });
+    }
+  }
+  if (!fxRunning) { fxRunning = true; requestAnimationFrame(stepFx); }
+}
+function drawCoin(x, y, t) {
+  const w = Math.max(1, Math.round(Math.abs(Math.cos(t)) * 4));
+  px(fctx, x - w, y - 4, w * 2, 8, PAL.goldDk);
+  px(fctx, x - w, y - 3, w * 2, 6, PAL.gold);
+  if (w > 2) { px(fctx, x - 1, y - 2, 1, 4, PAL.goldDk); px(fctx, x - w + 1, y - 2, 1, 1, PAL.goldHi); }
+}
+function stepFx() {
+  fctx.clearRect(0, 0, fx.width, fx.height);
+  particles = particles.filter((p) => p.life-- > 0 && p.y < fx.height + 10);
+  for (const p of particles) {
+    if (p.kind === 'confetti') {
+      p.t += 0.15; p.x += p.vx + Math.sin(p.t) * 0.3; p.y += p.vy;
+      const w = Math.abs(Math.cos(p.t)) > 0.5 ? 2 : 1;
+      px(fctx, p.x, p.y, w, 3 - w, p.c);
+    } else if (p.kind === 'coin') {
+      p.t += 0.25; p.vy += p.g; p.x += p.vx; p.y += p.vy;
+      drawCoin(Math.round(p.x), Math.round(p.y), p.t);
+    } else if (p.kind === 'spark') {
+      p.vy += p.g; p.x += p.vx; p.y += p.vy;
+      px(fctx, p.x, p.y, 1, 1, p.c);
+    } else if (p.kind === 'star') {
+      p.t++;
+      const s = p.t % 20 < 10 ? 1 : 2;
+      px(fctx, p.x, p.y - s, 1, s * 2 + 1, PAL.goldHi);
+      px(fctx, p.x - s, p.y, s * 2 + 1, 1, PAL.goldHi);
+    }
+  }
+  if (particles.length) requestAnimationFrame(stepFx);
+  else { fxRunning = false; fctx.clearRect(0, 0, fx.width, fx.height); }
+}
+
+// ====================================================================
+// メッセージ窓（1 文字ずつ出す）
+// ====================================================================
+let typing = null;
+function say(text) {
+  clearInterval(typing);
+  const el = $('msg');
+  el.textContent = '';
+  let i = 0;
+  typing = setInterval(() => {
+    el.textContent = text.slice(0, ++i);
+    if (i % 2 === 0) sfx.type();
+    if (i >= text.length) {
+      clearInterval(typing);
+      el.insertAdjacentHTML('beforeend', ' <span class="cursor">▼</span>');
+    }
+  }, 35);
+}
+
+// ====================================================================
+// サーバーとのやりとり
+// ====================================================================
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+}
+async function loadState() {
+  const s = await api('/api/state');
+  envelopes = s.envelopes;
+  $('bobBalTop').textContent = s.bobBalance == null ? '（bob に接続できません）' : s.bobBalance.toLocaleString();
+  renderGrid();
+}
+
+// ====================================================================
+// 1. ポチ袋を選ぶ
+// ====================================================================
+function renderGrid() {
+  const grid = $('grid');
+  grid.innerHTML = '';
+  envelopes.forEach((e) => {
+    const b = document.createElement('button');
+    b.className = `env ${e.status}`;
+    b.setAttribute('aria-label', `${e.index + 1}番のポチ袋（${({ sealed: '未開封', opened: '受け取りまち', claimed: '開封済み' })[e.status]}）`);
+    const c = document.createElement('canvas'); c.width = 32; c.height = 44;
+    drawEnvelope(c.getContext('2d'), { state: e.status });
+    b.appendChild(c);
+    const no = document.createElement('span'); no.className = 'no';
+    no.textContent = e.status === 'sealed' ? `${e.index + 1}番` : `${e.index + 1}番：${e.sats.toLocaleString()} sats`;
+    b.appendChild(no);
+    if (e.status !== 'sealed') {
+      const tag = document.createElement('span'); tag.className = 'tag';
+      tag.textContent = e.status === 'claimed' ? '開封済み' : 'うけとりまち';
+      b.appendChild(tag);
+    }
+    b.disabled = e.status === 'claimed';
+    b.onclick = () => choose(e.index);
+    grid.appendChild(b);
+  });
+  $('resetBtn').classList.toggle('hidden', envelopes.some((e) => e.status === 'sealed'));
+}
+function show(id) {
+  for (const s of ['pick', 'stage', 'result']) $(s).classList.toggle('show', s === id);
+  $('pick').style.display = id === 'pick' ? '' : 'none';
+}
+function choose(i) {
+  if (busy) return;
+  const e = envelopes[i];
+  current = i;
+  sfx.select();
+  if (e.status === 'opened') return showResult(e, { roll: false });
+  hits = 0;
+  cracks = makeCracks();
+  $('hitsLeft').textContent = 5;
+  $('bigWrap').style.setProperty('--glow', '0px');
+  redrawBig();
+  show('stage');
+  say(`${i + 1}番の ポチ袋を えらんだ！ ポチ袋を 5回 たたいて あけよう！`);
+  $('big').focus();
+}
+
+// ====================================================================
+// 2. 5 回たたく
+// ====================================================================
+let cracks = [];
+function redrawBig() {
+  drawEnvelope($('big').getContext('2d'), { state: 'sealed', cracks, crackLevel: hits, glowLevel: hits });
+}
+async function hit() {
+  if (busy || hits >= 5) return;
+  hits++;
+  sfx.hit(hits);
+  const wrap = $('bigWrap');
+  wrap.style.setProperty('--amp', `${3 + hits * 4}px`);
+  wrap.style.setProperty('--glow', `${hits * hits * 2}px`);
+  const big = $('big');
+  big.classList.remove('shake'); void big.offsetWidth; big.classList.add('shake');
+  redrawBig();
+  // ヒビから光の粒がこぼれる
+  const r = big.getBoundingClientRect();
+  spawn('spark', hits * 6, { x: (r.left + r.width / 2) / 4, y: (r.top + r.height / 2) / 4, power: 0.5 + hits * 0.4,
+    colors: hits >= 3 ? [PAL.gold, PAL.goldHi, '#fff'] : [PAL.redDk, PAL.gold] });
+  $('hitsLeft').textContent = 5 - hits;
+  const lines = ['', 'ポチ袋が ゆれた！', 'ピシッ！ ヒビが はいった！', 'ヒビから 光が もれている…！', 'ポチ袋が まぶしく かがやいている！！'];
+  if (hits < 5) { say(lines[hits]); return; }
+  await openEnvelope();
+}
+$('big').addEventListener('click', hit);
+$('big').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); hit(); } });
+
+async function openEnvelope() {
+  busy = true;
+  say('パカッ！！');
+  const req = api('/api/open', { index: current }); // 金額はサーバーが決める
+  sfx.burst();
+  flash(1);
+  const r = $('big').getBoundingClientRect();
+  spawn('spark', 80, { x: (r.left + r.width / 2) / 4, y: (r.top + r.height / 2) / 4, power: 3, colors: [PAL.gold, PAL.purple, '#fff', PAL.red] });
+  try {
+    const e = await req;
+    envelopes[current] = e;
+    await sleep(350);
+    busy = false;
+    showResult(e, { roll: true });
+  } catch (err) {
+    busy = false;
+    sfx.error();
+    say(`エラー：${err.message}`);
+    hits = 4;
+  }
+}
+
+// ====================================================================
+// 3. 金額が回って止まる → 演出
+// ====================================================================
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const RANK = {
+  normal: { text: 'あけましておめでとう！', dur: 1200 },
+  good: { text: '★ ちょっといいね！ ★', dur: 1600 },
+  rare: { text: '☆ レア！ ☆', dur: 2200 },
+  super: { text: '★☆ 激レア！！ ☆★', dur: 2800 },
+  jackpot: { text: '🎉 大当たり！！！ 🎉', dur: 3600 },
+};
+async function showResult(e, { roll }) {
+  show('result');
+  $('amountBox').className = `amountBox tier-${e.tier}`;
+  $('rays').className = 'rays';
+  $('rank').textContent = '';
+  $('rank').classList.remove('pop');
+  $('claimArea').classList.remove('show');
+  $('received').classList.remove('show');
+  $('log').innerHTML = '';
+  $('claimBtn').disabled = false;
+  $('backFromResult').disabled = false;
+  document.querySelectorAll('#steps span').forEach((s) => (s.className = ''));
+  $('qr').innerHTML = e.qrSvg;
+  $('lnurlText').textContent = e.lnurl;
+
+  if (roll) {
+    busy = true;
+    say('なかみは いくらかな…？');
+    const amountEl = $('amount');
+    const dur = RANK[e.tier].dur;
+    const t0 = performance.now();
+    let last = -1;
+    await new Promise((done) => {
+      const frame = (now) => {
+        const t = Math.min(1, (now - t0) / dur);
+        const eased = 1 - Math.pow(1 - t, 3);
+        // 終わり近くまでは各けたがくるくる回る
+        let v = Math.round(e.sats * eased);
+        if (t < 0.9) v = Math.min(e.sats, v + Math.floor(Math.random() * 10));
+        if (v !== last) { amountEl.textContent = v.toLocaleString(); if (Math.round(now / 40) % 2) sfx.tick(); last = v; }
+        if (t < 1) requestAnimationFrame(frame); else done();
+      };
+      requestAnimationFrame(frame);
+    });
+    amountEl.textContent = e.sats.toLocaleString();
+    sfx.stop();
+    await sleep(200);
+    celebrate(e.tier);
+    busy = false;
+  } else {
+    $('amount').textContent = e.sats.toLocaleString();
+  }
+  $('rank').textContent = RANK[e.tier].text;
+  $('rank').classList.add('pop');
+  $('claimArea').classList.add('show');
+  say(`${e.sats.toLocaleString()} sats の 引き出しリンクが できた！ 「Polar の bob で受け取る」を おしてね。`);
+}
+
+function celebrate(tier) {
+  const rays = $('rays');
+  switch (tier) {
+    case 'normal':
+      sfx.normal();
+      spawn('spark', 20, { y: fx.height * 0.35, power: 1.2 });
+      break;
+    case 'good':
+      sfx.good();
+      spawn('star', 25);
+      spawn('spark', 40, { y: fx.height * 0.35, power: 1.8 });
+      break;
+    case 'rare':
+      sfx.rare();
+      rays.className = 'rays on';
+      flash(1, PAL.purple);
+      spawn('star', 40);
+      spawn('coin', 12);
+      break;
+    case 'super':
+      sfx.super();
+      rays.className = 'rays on rainbow';
+      flash(2, PAL.purple);
+      document.body.classList.add('quake'); setTimeout(() => document.body.classList.remove('quake'), 1100);
+      spawn('star', 60);
+      spawn('coin', 30);
+      spawn('confetti', 80);
+      break;
+    case 'jackpot':
+      sfx.jackpot();
+      rays.className = 'rays on rainbow';
+      flash(4, '#fff');
+      setTimeout(() => flash(3, PAL.gold), 1200);
+      setTimeout(() => flash(2, PAL.purple), 2200);
+      document.body.classList.add('quake'); setTimeout(() => document.body.classList.remove('quake'), 1100);
+      spawn('confetti', 260);
+      spawn('coin', 60);
+      [400, 900, 1500, 2200].forEach((ms) => setTimeout(() => spawn('coin', 30), ms));
+      spawn('star', 80);
+      break;
+  }
+}
+
+// ====================================================================
+// 4–5. bob で受け取る（サーバーが LNURL-withdraw を代行し、手順を流してくる）
+// ====================================================================
+function logLine(text, cls = '') {
+  const div = document.createElement('div');
+  if (cls) div.className = cls;
+  div.textContent = text;
+  $('log').appendChild(div);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+const STEP_NAME = { 1: 'LNURLを読む', 2: 'bobで請求書を作る', 3: 'callbackに送る', 4: 'LNbitsが支払う', 5: 'けっか' };
+function markStep(n, done) {
+  document.querySelectorAll('#steps span').forEach((s) => {
+    const k = Number(s.dataset.step);
+    if (k < n || (k === n && done)) s.className = 'done';
+    else if (k === n) s.className = 'active';
+  });
+}
+$('claimBtn').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  $('claimBtn').disabled = true;
+  $('backFromResult').disabled = true;
+  $('log').innerHTML = '';
+  say('bob が うけとりに いきます…');
+  let lastStep = 0;
+  let result = null;
+  try {
+    const res = await fetch('/api/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ index: current }) });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+        if (!line.trim()) continue;
+        const m = JSON.parse(line);
+        if (m.type === 'log') {
+          if (m.step !== lastStep && m.step >= 1 && m.step <= 4) {
+            logLine(`▶ ${m.step}. ${STEP_NAME[m.step]}`, 'dim');
+            markStep(m.step, false);
+            sfx.step();
+            lastStep = m.step;
+            await sleep(250); // 目で追えるように少し間をあける
+          }
+          logLine(`${m.ok ? '  ✔ ' : '  '}${m.text}`, m.ok ? 'ok' : '');
+          if (m.ok && m.step >= 1 && m.step <= 4) markStep(m.step, true);
+        } else if (m.type === 'done') {
+          result = m;
+        } else if (m.type === 'error') {
+          throw new Error(m.text);
+        }
+      }
+    }
+    if (!result) throw new Error('サーバーからの返事が途中で切れました');
+    markStep(5, true);
+    sfx.coin();
+    spawn('coin', 20);
+    $('received').innerHTML =
+      `⚡ bob が <b>${result.sats.toLocaleString()} sats</b> うけとりました！<br>` +
+      `bob の残高：${result.bobBefore.toLocaleString()} → <b>${result.bobAfter.toLocaleString()}</b> sats`;
+    $('received').classList.add('show');
+    envelopes[current].status = 'claimed';
+    say('うけとり かんりょう！ このポチ袋は 開封済み に なりました。');
+    loadState().catch(() => {});
+  } catch (err) {
+    sfx.error();
+    logLine(`  ✖ ${err.message}`, 'err');
+    say('うまく うけとれなかった… ログを みてね。もう一度 おすこともできるよ。');
+    $('claimBtn').disabled = false;
+  } finally {
+    busy = false;
+    $('backFromResult').disabled = false;
+  }
+};
+
+// ====================================================================
+// 戻る・並べなおす
+// ====================================================================
+function backToPick() {
+  if (busy) return;
+  sfx.cancel();
+  show('pick');
+  current = null;
+  loadState().catch(() => {});
+  const left = envelopes.filter((e) => e.status === 'sealed').length;
+  say(left ? `ポチ袋を ひとつ えらんでね（のこり ${left}こ）` : 'ポチ袋は ぜんぶ あいたよ！ 「ならべなおす」で 新しい ポチ袋が でるよ。');
+}
+$('backFromStage').onclick = backToPick;
+$('backFromResult').onclick = backToPick;
+$('resetBtn').onclick = async () => {
+  if (busy) return;
+  await api('/api/reset', {});
+  sfx.good();
+  await loadState();
+  say('新しい ポチ袋を 9つ ならべたよ！');
+};
+
+// ====================================================================
+// はじめ
+// ====================================================================
+(async () => {
+  makeTile();
+  show('pick');
+  try { await document.fonts.load("16px 'DotGothic16'", '寿'); } catch {}
+  makeKotobuki();
+  try {
+    await loadState();
+    say('ようこそ！ ポチ袋を ひとつ えらんでね。');
+  } catch (err) {
+    say(`サーバーに つながりません：${err.message}`);
+  }
+})();
+</script>
+</body>
+</html>
